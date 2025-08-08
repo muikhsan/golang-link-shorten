@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>URL Shortener</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 40px;
+            color: white;
+        }
+
+        .header h1 {
+            font-size: 3rem;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .header p {
+            font-size: 1.2rem;
+            opacity: 0.9;
+        }
+
+        .card {
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            margin-bottom: 30px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #555;
+        }
+
+        input[type="url"], input[type="text"] {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e1e1e1;
+            border-radius: 8px;
+            font-size: 16px;
+            transition: border-color 0.3s;
+        }
+
+        input[type="url"]:focus, input[type="text"]:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: 600;
+            transition: transform 0.2s;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+        }
+
+        .btn-small {
+            padding: 8px 16px;
+            font-size: 14px;
+            margin: 0 5px;
+        }
+
+        .result {
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 8px;
+            background: #f8f9fa;
+            border-left: 4px solid #28a745;
+        }
+
+        .result.error {
+            background: #f8d7da;
+            border-left-color: #dc3545;
+            color: #721c24;
+        }
+
+        .url-item {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            border-left: 4px solid #667eea;
+        }
+
+        .url-info {
+            display: grid;
+            grid-template-columns: 1fr auto;
+            gap: 15px;
+            align-items: center;
+        }
+
+        .url-details h4 {
+            margin-bottom: 5px;
+            color: #333;
+        }
+
+        .url-details p {
+            margin: 2px 0;
+            color: #666;
+            font-size: 14px;
+        }
+
+        .short-url {
+            color: #667eea;
+            text-decoration: none;
+            font-weight: 600;
+        }
+
+        .short-url:hover {
+            text-decoration: underline;
+        }
+
+        .actions {
+            display: flex;
+            flex-wrap: wrap;
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        .loading {
+            opacity: 0.6;
+            pointer-events: none;
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                padding: 10px;
+            }
+            
+            .header h1 {
+                font-size: 2rem;
+            }
+            
+            .card {
+                padding: 20px;
+            }
+            
+            .url-info {
+                grid-template-columns: 1fr;
+                gap: 10px;
+            }
+            
+            .actions {
+                justify-content: flex-start;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🔗 URL Shortener</h1>
+            <p>Transform long URLs into short, shareable links</p>
+        </div>
+
+        <div class="card">
+            <h2>Shorten a URL</h2>
+            <form id="shortenForm">
+                <div class="form-group">
+                    <label for="originalUrl">Enter URL to shorten:</label>
+                    <input type="url" id="originalUrl" placeholder="https://example.com/very/long/url" required>
+                </div>
+                <button type="submit" class="btn">Shorten URL</button>
+            </form>
+            <div id="shortenResult" class="result hidden"></div>
+        </div>
+
+        <div class="card">
+            <h2>Manage URLs</h2>
+            <form id="searchForm">
+                <div class="form-group">
+                    <label for="shortCode">Enter short code to manage:</label>
+                    <input type="text" id="shortCode" placeholder="abc123">
+                </div>
+                <button type="submit" class="btn">Get URL Info</button>
+            </form>
+            <div id="urlInfo" class="hidden">
+                <div class="url-item">
+                    <div class="url-info">
+                        <div class="url-details">
+                            <h4 id="infoOriginalUrl"></h4>
+                            <p>Short URL: <a id="infoShortUrl" class="short-url" target="_blank"></a></p>
+                            <p>Created: <span id="infoCreatedAt"></span></p>
+                            <p>Last Updated: <span id="infoUpdatedAt"></span></p>
+                            <p>Access Count: <span id="infoAccessCount"></span></p>
+                        </div>
+                        <div class="actions">
+                            <button class="btn btn-small" onclick="updateUrl()">Update</button>
+                            <button class="btn btn-small" onclick="deleteUrl()">Delete</button>
+                            <button class="btn btn-small" onclick="getStats()">Refresh Stats</button>
+                        </div>
+                    </div>
+                </div>
+                
+                <form id="updateForm" class="hidden">
+                    <div class="form-group">
+                        <label for="newUrl">New URL:</label>
+                        <input type="url" id="newUrl" required>
+                    </div>
+                    <button type="submit" class="btn">Update URL</button>
+                    <button type="button" class="btn btn-small" onclick="cancelUpdate()">Cancel</button>
+                </form>
+            </div>
+            <div id="manageResult" class="result hidden"></div>
+        </div>
+    </div>
+
+    <script>
+        let currentShortCode = '';
+
+        // Shorten URL form
+        document.getElementById('shortenForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const url = document.getElementById('originalUrl').value;
+            const resultDiv = document.getElementById('shortenResult');
+            
+            try {
+                resultDiv.classList.add('loading');
+                const response = await fetch('/api/shorten', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ url })
+                });
+
+                const data = await response.json();
+                
+                if (response.ok) {
+                    const shortUrl = `${window.location.origin}/${data.shortCode}`;
+                    resultDiv.innerHTML = `
+                        <h4>URL Shortened Successfully!</h4>
+                        <p><strong>Original URL:</strong> ${data.url}</p>
+                        <p><strong>Short URL:</strong> <a href="${shortUrl}" target="_blank">${shortUrl}</a></p>
+                        <p><strong>Short Code:</strong> ${data.shortCode}</p>
+                    `;
+                    resultDiv.classList.remove('error');
+                } else {
+                    throw new Error(data.error || 'Failed to shorten URL');
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `<p>Error: ${error.message}</p>`;
+                resultDiv.classList.add('error');
+            } finally {
+                resultDiv.classList.remove('loading', 'hidden');
+            }
+        });
+
+        // Search/Get URL info form
+        document.getElementById('searchForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const shortCode = document.getElementById('shortCode').value;
+            await getUrlInfo(shortCode);
+        });
+
+        async function getUrlInfo(shortCode) {
+            const urlInfoDiv = document.getElementById('urlInfo');
+            const resultDiv = document.getElementById('manageResult');
+            
+            try {
+                const response = await fetch(`/api/shorten/${shortCode}`);
+                const data = await response.json();
+                
+                if (response.ok) {
+                    currentShortCode = shortCode;
+                    const shortUrl = `${window.location.origin}/${data.shortCode}`;
+                    
+                    document.getElementById('infoOriginalUrl').textContent = data.url;
+                    document.getElementById('infoShortUrl').href = shortUrl;
+                    document.getElementById('infoShortUrl').textContent = shortUrl;
+                    document.getElementById('infoCreatedAt').textContent = new Date(data.createdAt).toLocaleString();
+                    document.getElementById('infoUpdatedAt').textContent = new Date(data.updatedAt).toLocaleString();
+                    document.getElementById('infoAccessCount').textContent = data.accessCount || 'N/A';
+                    
+                    urlInfoDiv.classList.remove('hidden');
+                    resultDiv.classList.add('hidden');
+                    
+                    // Get stats
+                    await getStats();
+                } else {
+                    throw new Error(data.error || 'URL not found');
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `<p>Error: ${error.message}</p>`;
+                resultDiv.classList.add('error');
+                resultDiv.classList.remove('hidden');
+                urlInfoDiv.classList.add('hidden');
+            }
+        }
+
+        async function getStats() {
+            if (!currentShortCode) return;
+            
+            try {
+                const response = await fetch(`/api/shorten/${currentShortCode}/stats`);
+                const data = await response.json();
+                
+                if (response.ok) {
+                    document.getElementById('infoAccessCount').textContent = data.accessCount || 0;
+                }
+            } catch (error) {
+                console.error('Failed to get stats:', error);
+            }
+        }
+
+        function updateUrl() {
+            document.getElementById('updateForm').classList.remove('hidden');
+            document.getElementById('newUrl').value = document.getElementById('infoOriginalUrl').textContent;
+        }
+
+        function cancelUpdate() {
+            document.getElementById('updateForm').classList.add('hidden');
+        }
+
+        // Update URL form
+        document.getElementById('updateForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const newUrl = document.getElementById('newUrl').value;
+            const resultDiv = document.getElementById('manageResult');
+            
+            try {
+                const response = await fetch(`/api/shorten/${currentShortCode}`, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ url: newUrl })
+                });
+
+                const data = await response.json();
+                
+                if (response.ok) {
+                    document.getElementById('infoOriginalUrl').textContent = data.url;
+                    document.getElementById('infoUpdatedAt').textContent = new Date(data.updatedAt).toLocaleString();
+                    document.getElementById('updateForm').classList.add('hidden');
+                    
+                    resultDiv.innerHTML = '<p>URL updated successfully!</p>';
+                    resultDiv.classList.remove('error');
+                    resultDiv.classList.remove('hidden');
+                } else {
+                    throw new Error(data.error || 'Failed to update URL');
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `<p>Error: ${error.message}</p>`;
+                resultDiv.classList.add('error');
+                resultDiv.classList.remove('hidden');
+            }
+        });
+
+        async function deleteUrl() {
+            if (!confirm('Are you sure you want to delete this URL?')) return;
+            
+            const resultDiv = document.getElementById('manageResult');
+            
+            try {
+                const response = await fetch(`/api/shorten/${currentShortCode}`, {
+                    method: 'DELETE'
+                });
+                
+                if (response.ok) {
+                    document.getElementById('urlInfo').classList.add('hidden');
+                    document.getElementById('shortCode').value = '';
+                    currentShortCode = '';
+                    
+                    resultDiv.innerHTML = '<p>URL deleted successfully!</p>';
+                    resultDiv.classList.remove('error');
+                    resultDiv.classList.remove('hidden');
+                } else {
+                    throw new Error('Failed to delete URL');
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `<p>Error: ${error.message}</p>`;
+                resultDiv.classList.add('error');
+                resultDiv.classList.remove('hidden');
+            }
+        }
+    </script>
+</body>
+</html>
